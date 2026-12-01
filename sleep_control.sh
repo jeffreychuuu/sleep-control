@@ -1,7 +1,7 @@
 #!/bin/sh
 # sleep_control.sh — 合蓋睡眠開關（停用／恢復）
 #
-#   ./sleep_control.sh                          選單，打 1 / 2 / q
+#   ./sleep_control.sh                          選單（↑/↓ 揀，Enter 確認）
 #   ./sleep_control.sh --disable-80             停用合蓋睡眠（充電 80% 上限）
 #   ./sleep_control.sh --enable-100             恢復合蓋睡眠（充電 100% 上限）
 #   ./sleep_control.sh --status                 顯示睡眠狀態及充電上限
@@ -12,6 +12,8 @@
 
 PMSET=/usr/bin/pmset
 OSASCRIPT=/usr/bin/osascript
+STTY=/bin/stty
+ESC=$(printf '\033')
 
 usage() {
   cat <<EOF
@@ -26,7 +28,7 @@ usage() {
   --status, -s         顯示睡眠狀態及充電上限
   --help,    -h        顯示本說明
 
-唔帶選項        互動選單（1 = 停用（80% 上限）/ 2 = 恢復（100% 上限）/ q = 離開）
+唔帶選項        互動選單（↑/↓ 揀，Enter 確認，q 離開）
 
 充電上限需要 macOS 26.4 或以上（Apple Silicon）。
 EOF
@@ -136,6 +138,103 @@ do_off() {
   echo "已恢復合蓋睡眠（充電 100% 上限）。"
 }
 
+restore_tty() {
+  if [ -n "$STTY_STATE" ]; then
+    "$STTY" "$STTY_STATE" 2>/dev/null
+    STTY_STATE=""
+    printf '\033[?25h'
+  fi
+}
+
+read_key() {
+  k1=$(dd bs=1 count=1 2>/dev/null)
+  case "$k1" in
+    "$ESC")
+      k2=$(dd bs=1 count=1 2>/dev/null)
+      k3=$(dd bs=1 count=1 2>/dev/null)
+      case "$k2$k3" in
+        "[A") echo up ;;
+        "[B") echo down ;;
+        *) echo other ;;
+      esac
+      ;;
+    "q"|"Q") echo quit ;;
+    "1"|"2"|"3") echo "$k1" ;;
+    "") echo select ;;
+    *) echo other ;;
+  esac
+}
+
+draw_item() {
+  if [ "$MENU_SEL" = "$1" ]; then
+    printf '\r\033[2K\033[7m> %s\033[0m\n' "$2"
+  else
+    printf '\r\033[2K  %s\n' "$2"
+  fi
+}
+
+draw_menu() {
+  if [ "$MENU_DRAWN" = "1" ]; then
+    printf '\033[3A'
+  fi
+  draw_item 1 "停用合蓋睡眠（充電 80% 上限）"
+  draw_item 2 "恢復合蓋睡眠（充電 100% 上限）"
+  draw_item 3 "離開（不做任何變更）"
+  MENU_DRAWN=1
+}
+
+menu_tty() {
+  STTY_STATE=$("$STTY" -g) || return 1
+  trap 'restore_tty' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
+  printf '\033[?25l'
+  "$STTY" -echo -icanon min 1 time 0
+
+  MENU_SEL=1
+  MENU_DRAWN=0
+  draw_menu
+  while :; do
+    key=$(read_key)
+    case "$key" in
+      up)
+        MENU_SEL=$((MENU_SEL - 1))
+        [ "$MENU_SEL" -lt 1 ] && MENU_SEL=3
+        draw_menu ;;
+      down)
+        MENU_SEL=$((MENU_SEL + 1))
+        [ "$MENU_SEL" -gt 3 ] && MENU_SEL=1
+        draw_menu ;;
+      quit)
+        restore_tty
+        printf '\n冇變更。\n'
+        exit 0 ;;
+      select|1|2|3)
+        [ "$key" = "select" ] || MENU_SEL=$key
+        restore_tty
+        printf '\n'
+        case "$MENU_SEL" in
+          1) do_on; exit $? ;;
+          2) do_off; exit $? ;;
+          3) echo "冇變更。"; exit 0 ;;
+        esac ;;
+      *)
+        draw_menu ;;
+    esac
+  done
+}
+
+menu_fallback() {
+  printf '1) 停用合蓋睡眠（充電 80%% 上限）   2) 恢復合蓋睡眠（充電 100%% 上限）   q) 離開：'
+  read -r ans || exit 0
+  case "$ans" in
+    1) do_on ;;
+    2) do_off ;;
+    3|q|Q) echo "冇變更。" ;;
+    *) echo "冇變更。" ;;
+  esac
+}
+
 case "$1" in
   --disable-80|-d80|disable-80|--disable|-d|on|disable)
     do_on; exit $? ;;
@@ -147,13 +246,11 @@ case "$1" in
     usage; exit 0 ;;
   "")
     status
-    printf '1) 停用合蓋睡眠（充電 80%% 上限）   2) 恢復合蓋睡眠（充電 100%% 上限）   q) 離開：'
-    read -r ans || exit 0
-    case "$ans" in
-      1) do_on ;;
-      2) do_off ;;
-      *) echo "冇變更。" ;;
-    esac
+    if [ -t 0 ] && [ -t 1 ]; then
+      menu_tty || menu_fallback
+    else
+      menu_fallback
+    fi
     ;;
   *)
     usage >&2
