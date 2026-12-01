@@ -2,13 +2,13 @@
 # sleep_control.sh — 合蓋睡眠開關（停用／恢復）
 #
 #   ./sleep_control.sh                          選單，打 1 / 2 / q
-#   ./sleep_control.sh --disable                停用合蓋睡眠（充電 80% 上限）
-#   ./sleep_control.sh --enable                 恢復合蓋睡眠（充電 100% 上限）
-#   ./sleep_control.sh --status                 顯示狀態
+#   ./sleep_control.sh --disable-80             停用合蓋睡眠（充電 80% 上限）
+#   ./sleep_control.sh --enable-100             恢復合蓋睡眠（充電 100% 上限）
+#   ./sleep_control.sh --status                 顯示睡眠狀態及充電上限
 #   ./sleep_control.sh --help                   顯示用法
 #
-# 短寫法：-d / -e / -s / -h
-# 舊寫法：on / off / status
+# 短寫法：-d80 / -e100 / -s / -h
+# 舊寫法：--disable / --enable / on / off / status
 
 PMSET=/usr/bin/pmset
 OSASCRIPT=/usr/bin/osascript
@@ -17,14 +17,14 @@ usage() {
   cat <<EOF
 用法：$0 [選項]
 
-  --disable, -d   停用合蓋睡眠，充電上限 80%
-                  執行：sudo pmset -a disablesleep 1
-                        + 設定充電上限 80%
-  --enable,  -e   恢復合蓋睡眠，充電上限 100%
-                  執行：sudo pmset -a disablesleep 0
-                        + 設定充電上限 100%
-  --status,  -s   顯示目前狀態
-  --help,    -h   顯示本說明
+  --disable-80, -d80   停用合蓋睡眠（充電 80% 上限）
+                       執行：sudo pmset -a disablesleep 1
+                             + 設定充電上限 80%
+  --enable-100, -e100  恢復合蓋睡眠（充電 100% 上限）
+                       執行：sudo pmset -a disablesleep 0
+                             + 設定充電上限 100%
+  --status, -s         顯示睡眠狀態及充電上限
+  --help,    -h        顯示本說明
 
 唔帶選項        互動選單（1 = 停用（80% 上限）/ 2 = 恢復（100% 上限）/ q = 離開）
 
@@ -97,26 +97,29 @@ set_charge_limit() {
   esac
 }
 
-charge_info() {
+read_charge() {
   out=$(charge_run status 2>/dev/null) || return 1
   set -- $out
   [ "$#" -eq 2 ] || return 1
-  limit=$1
-  enabled=$2
-  if [ "$enabled" = "1" ]; then
-    echo "充電上限：${limit}%（已啟用）"
-  else
-    echo "充電上限：冇限制（100%）"
-  fi
+  CHARGE_LIMIT=$1
+  CHARGE_ENABLED=$2
 }
 
 status() {
   if is_disabled; then
-    echo "現在：已停用（合蓋唔會睡）"
+    state="已停用（合蓋唔會睡）"
   else
-    echo "現在：正常（合蓋會睡）"
+    state="正常（合蓋會睡）"
   fi
-  charge_info
+  if read_charge; then
+    if [ "$CHARGE_ENABLED" = "1" ]; then
+      echo "現在：${state}；充電上限 ${CHARGE_LIMIT}%"
+    else
+      echo "現在：${state}；充電上限 100%（冇限制）"
+    fi
+  else
+    echo "現在：${state}"
+  fi
 }
 
 do_on() {
@@ -134,9 +137,9 @@ do_off() {
 }
 
 case "$1" in
-  --disable|-d|on|disable)
+  --disable-80|-d80|disable-80|--disable|-d|on|disable)
     do_on; exit $? ;;
-  --enable|-e|off|enable)
+  --enable-100|-e100|enable-100|--enable|-e|off|enable)
     do_off; exit $? ;;
   --status|-s|status)
     status; exit 0 ;;

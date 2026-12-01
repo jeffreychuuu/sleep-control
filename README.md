@@ -12,25 +12,25 @@ macOS 合蓋睡眠開關。停用合蓋睡眠時，同時將 MacBook 充電上�
 
 ```sh
 ./sleep_control.sh            # 互動選單
-./sleep_control.sh --disable  # 停用合蓋睡眠 + 充電上限 80%
-./sleep_control.sh --enable   # 恢復合蓋睡眠 + 充電上限 100%
-./sleep_control.sh --status   # 顯示睡眠狀態及充電上限
+./sleep_control.sh --disable-80   # 停用合蓋睡眠 + 充電上限 80%
+./sleep_control.sh --enable-100   # 恢復合蓋睡眠 + 充電上限 100%
+./sleep_control.sh --status       # 顯示睡眠狀態及充電上限
 ./sleep_control.sh --help     # 顯示用法
 ```
 
-短寫法：`-d` / `-e` / `-s` / `-h`
-舊寫法：`on` / `off` / `status`
+短寫法：`-d80` / `-e100` / `-s` / `-h`
+舊寫法：`--disable` / `--enable` / `on` / `off` / `status`
 
 ## 行為
 
 | 選項 | 合蓋睡眠 | 充電上限 |
 |------|----------|----------|
-| `--disable` | 停用（合蓋唔會睡） | 80% |
-| `--enable` | 恢復（合蓋會睡） | 100% |
+| `--disable-80` | 停用（合蓋唔會睡） | 80% |
+| `--enable-100` | 恢復（合蓋會睡） | 100% |
 | `--status` | 顯示目前狀態 | 顯示目前上限 |
 
-- `--disable` 先設定充電上限 80%，成功後才執行 `sudo pmset -a disablesleep 1`。
-- `--enable` 先執行 `sudo pmset -a disablesleep 0`，再設定充電上限 100%。
+- `--disable-80` 先設定充電上限 80%，成功後才執行 `sudo pmset -a disablesleep 1`。
+- `--enable-100` 先執行 `sudo pmset -a disablesleep 0`，再設定充電上限 100%。
 - 兩個指令都會先要求管理員密碼。
 
 ## 實作
