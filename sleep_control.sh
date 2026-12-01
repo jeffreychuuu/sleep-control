@@ -4,12 +4,11 @@
 #   ./sleep_control.sh                          選單，打 1 / 2 / q
 #   ./sleep_control.sh --disable                停用合蓋睡眠（充電 80% 上限）
 #   ./sleep_control.sh --enable                 恢復合蓋睡眠（充電 100% 上限）
-#   ./sleep_control.sh --toggle                 按現狀切換
 #   ./sleep_control.sh --status                 顯示狀態
 #   ./sleep_control.sh --help                   顯示用法
 #
-# 短寫法：-d / -e / -t / -s / -h
-# 舊寫法：on / off / toggle / status
+# 短寫法：-d / -e / -s / -h
+# 舊寫法：on / off / status
 
 PMSET=/usr/bin/pmset
 OSASCRIPT=/usr/bin/osascript
@@ -24,7 +23,6 @@ usage() {
   --enable,  -e   恢復合蓋睡眠，充電上限 100%
                   執行：sudo pmset -a disablesleep 0
                         + 設定充電上限 100%
-  --toggle,  -t   有開就關，有閂就開
   --status,  -s   顯示目前狀態
   --help,    -h   顯示本說明
 
@@ -140,8 +138,6 @@ case "$1" in
     do_on; exit $? ;;
   --enable|-e|off|enable)
     do_off; exit $? ;;
-  --toggle|-t|toggle)
-    if is_disabled; then do_off; else do_on; fi; exit $? ;;
   --status|-s|status)
     status; exit 0 ;;
   --help|-h|help)
